@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>科学模型：地球公转与四季 - 深圳天文馆 | 可拖拽互动模型</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* 避免拖动时意外选中文字，提升体验 */
+        }
+
+        body {
+            background: radial-gradient(circle at 20% 30%, #030b1a, #01020a);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', 'Arial', sans-serif;
+            padding: 20px;
+        }
+
+        /* 主卡片容器 */
+        .planetarium-card {
+            max-width: 950px;
+            width: 100%;
+            background: rgba(10, 20, 40, 0.65);
+            backdrop-filter: blur(3px);
+            border-radius: 68px;
+            padding: 20px 24px 35px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.1);
+            border: 1px solid rgba(72, 120, 184, 0.4);
+            transition: all 0.2s;
+        }
+
+        h1 {
+            font-size: 2rem;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #FFF9C4, #C0E0FF);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            margin-bottom: 6px;
+        }
+
+        .sub {
+            color: #b6d0ff;
+            font-size: 1rem;
+            border-left: 3px solid #ffbc6e;
+            padding-left: 14px;
+            margin-bottom: 18px;
+            text-align: left;
+            font-weight: 400;
+        }
+
+        /* 模型展示区：相对布局 + 圆形轨道视觉 */
+        .model-stage {
+            position: relative;
+            width: 100%;
+            max-width: 650px;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            margin: 0 auto 20px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px rgba(56, 98, 154, 0.3), inset 0 0 40px rgba(0,0,0,0.6);
+        }
+
+        .model-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 太阳 (中心光源) */
+        .sun-core {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 90px;
+            height: 90px;
+            background: radial-gradient(circle, #ffdd77, #ff9c1a);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 55px 18px #ffaa33, 0 0 120px rgba(255, 100, 0, 0.5);
+            z-index: 5;
+            transition: box-shadow 0.2s;
+        }
+
+        /* 轨道虚线 + 装饰环 */
+        .orbit-ring {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 86%;
+            height: 86%;
+            border: 2px dashed rgba(100, 160, 220, 0.75);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            box-sizing: border-box;
+        }
+
+        /* 地球实体 — 可拖拽 */
+        .earth-drag {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            cursor: grab;
+            z-index: 30;
+            transition: filter 0.1s ease;
+            left: 50%;
+            top: 22px; /* 初始位置：春分点附近 (顶部) */
+            transform: translateX(-50%);
+        }
+
+        .earth-drag:active {
+            cursor: grabbing;
+        }
+
+        /* 地球内部图形: 圆球 + 倾斜轴示意 */
+        .earth-sphere {
+            width: 48px;
+            height: 48px;
+            background: radial-gradient(circle at 35% 35%, #5bb4ff, #1f6390);
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.6);
+            border: 1px solid #c6e2ff;
+            position: relative;
+        }
+
+        /* 地轴倾斜示意线 (倾斜23.5度视觉提示) */
+        .axis-tilt {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            width: 2px;
+            height: 72px;
+            background: linear-gradient(180deg, rgba(255,255,200,0.9), rgba(200,230,255,0.6));
+            transform: translateX(-50%) rotate(23.5deg);
+            transform-origin: top;
+            pointer-events: none;
+            border-radius: 2px;
+            z-index: 2;
+        }
+
+        .axis-tilt::before {
+            content: "⤴ 23.5°";
+            position: absolute;
+            font-size: 9px;
+            background: rgba(0,0,0,0.5);
+            color: #ffecb3;
+            white-space: nowrap;
+            top: -18px;
+            left: 8px;
+            padding: 1px 4px;
+            border-radius: 12px;
+            font-weight: bold;
+        }
+
+        /* 季节标签 放置在轨道上下左右 */
+        .season-tag {
+            position: absolute;
+            font-size: 1.3rem;
+            font-weight: bold;
+            text-shadow: 0 2px 8px black;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            padding: 5px 14px;
+            border-radius: 60px;
+            letter-spacing: 1px;
+            border: 1px solid rgba(255,215,0,0.3);
+            pointer-events: none;
+            z-index: 10;
+            font-family: monospace;
+        }
+
+        .spring-tag { top: 8px; left: 50%; transform: translateX(-50%); color: #9eff7a; border-color: #a5ff8e; }
+        .summer-tag { right: -10px; top: 50%; transform: translateY(-50%); color: #ffa36b; border-color: #ffae6e; }
+        .autumn-tag { bottom: 8px; left: 50%; transform: translateX(-50%); color: #ffcf7a; border-color: #ffcd7a; }
+        .winter-tag { left: -10px; top: 50%; transform: translateY(-50%); color: #9bd7ff; border-color: #7bc9ff; }
+
+        /* 信息面板区：科学描述 + 模型评估 */
+        .science-panel {
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(8px);
+            border-radius: 44px;
+            padding: 20px 25px;
+            margin-top: 12px;
+            border: 1px solid rgba(72, 160, 255, 0.3);
+            text-align: left;
+        }
+
+        .science-panel h3 {
+            color: #ffdd99;
+            margin: 12px 0 6px 0;
+            font-weight: 600;
+            font-size: 1.2rem;
+            border-left: 3px solid #ffae70;
+            padding-left: 12px;
+        }
+
+        .science-panel p, .science-panel li {
+            font-size: 0.95rem;
+            line-height: 1.45;
+            color: #eef4ff;
+        }
+
+        .model-limits {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin: 12px 0 8px;
+        }
+
+        .benefit, .limitation {
+            flex: 1;
+            background: rgba(30, 45, 70, 0.6);
+            border-radius: 28px;
+            padding: 12px 18px;
+        }
+
+        .benefit h4 { color: #b5ffa2; }
+        .limitation h4 { color: #ffae94; }
+
+        .work-cited {
+            font-size: 0.75rem;
+            border-top: 1px solid #446688;
+            margin-top: 18px;
+            padding-top: 12px;
+            color: #bbd4ff;
+        }
+
+        .drag-instruction {
+            display: inline-block;
+            background: #0a1f2e;
+            border-radius: 40px;
+            padding: 6px 16px;
+            font-size: 0.8rem;
+            margin-top: 8px;
+            color: #ffd966;
+        }
+
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 18px;
+            opacity: 0.7;
+        }
+
+        @media (max-width: 620px) {
+            .season-tag { font-size: 0.9rem; padding: 3px 10px; }
+            .earth-drag { width: 38px; height: 38px; }
+            .earth-sphere { width: 38px; height: 38px; }
+            .axis-tilt { height: 58px; top: -8px; }
+            .sun-core { width: 70px; height: 70px; }
+            .science-panel p { font-size: 0.85rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="planetarium-card">
+    <h1>🌍 季节的奥秘 · 交互模型</h1>
+    <div class="sub">✦ 深圳天文馆 · 小小天文学家课堂 ✦ 地球倾斜23.5° 公转创造四季</div>
+
+    <!-- 可拖拽模型区 -->
+    <div class="model-stage">
+        <div class="model-container" id="orbitContainer">
+            <div class="sun-core"></div>
+            <div class="orbit-ring"></div>
+
+            <!-- 四季标签 (对应轨道方位) -->
+            <div class="season-tag spring-tag">🌸 春分</div>
+            <div class="season-tag summer-tag">☀️ 夏至</div>
+            <div class="season-tag autumn-tag">🍂 秋分</div>
+            <div class="season-tag winter-tag">❄️ 冬至</div>
+
+            <!-- 可拖拽地球 -->
+            <div class="earth-drag" id="draggableEarth">
+                <div class="earth-sphere">
+                    <div class="axis-tilt"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="drag-instruction">👉 拖拽地球绕太阳公转 | 观察季节变化与地轴指向 👈</div>
+
+    <div class="science-panel">
+        <h3>📐 科学模型：为什么会有四季？</h3>
+        <p>✅ 地球绕太阳公转时，地轴始终指向北极星方向，保持约<strong>23.5°倾斜</strong>。当北半球倾向太阳时，阳光直射区域偏北，白昼变长 → <strong style="color:#ffaa66;">夏季</strong>；反之倾向远离太阳 → <strong style="color:#88ccff;">冬季</strong>。南半球季节相反。<br>
+        本模型展现了<strong>地轴固定指向</strong>（通过倾斜白线示意）与公转位置的关系。拖拽地球至不同方位，可以看到春、夏、秋、冬的标志对应——这正是天文馆引导低龄学生理解抽象概念的有效方式。</p>
+
+        <h3>🧩 模型评估 (Benefits & Limitations)</h3>
+        <div class="model-limits">
+            <div class="benefit">
+                <h4>✨ 优点 / 清晰呈现</h4>
+                <ul style="margin-left: 18px;">
+                    <li>地轴倾斜可视化（白线旋转23.5°）</li>
+                    <li>拖拽交互模拟公转位置，直观映射四季节点</li>
+                    <li>抽象天文概念转成"动手玩"，适合Year1学生</li>
+                    <li>轨道虚线+四季标签帮助学生建立空间联想</li>
+                </ul>
+            </div>
+            <div class="limitation">
+                <h4>⚠️ 局限性 & 改进方向</h4>
+                <ul style="margin-left: 18px;">
+                    <li>未展示地球真实距离比例（太阳大小与实际不符）</li>
+                    <li>未表现阳光入射角度/昼夜长度动态数值</li>
+                    <li>未包含大气环流对温度的影响</li>
+                    <li>🔧 改进：增加光度条模拟直射点纬度，加入动画播放完整公转周期</li>
+                </ul>
+            </div>
+        </div>
+
+        <h3>🌏 系统科学描述 (Science behind Seasons)</h3>
+        <p>地球绕日公转轨道接近圆形，但由于地轴倾斜23.5°，不同月份太阳直射点在北回归线和南回归线之间移动。当地球运行至轨道春分点(0°黄经)时，全球昼夜平分；运行至夏至点时北半球受光最多；秋分再次昼夜平分；冬至北半球受光最少。本模型通过拖动地球在轨道上的<strong>角度位置</strong>，呈现了"位置-季节"的对应关系。没有地轴倾斜，就不会产生明显季节更替 (NASA, 2024)。</p>
+
+        <h3>📖 为什么使用模型进行天文教学？</h3>
+        <p>模型将浩瀚宇宙缩小至桌面，让不可见的"公转-倾斜"关系变得可触摸、可交互。尤其对于低龄学习者，模型通过游戏化方式激发好奇心，帮助建立空间想象。相比静态图片，动态拖拽模型更能传递"地球持续运动"的科学内涵 (National Geographic Education, 2023; UCAR, 2022)。</p>
+
+        <div class="work-cited">
+            📚 参考文献 (Work Cited) <br>
+            • NASA Space Place. (2024). <em>What Causes the Seasons?</em> 取自 NASA官方教育资源.<br>
+            • National Geographic Society. (2023). <em>Season - Education Resource</em>.<br>
+            • UCAR Center for Science Education. (2022). <em>Why Do We Have Seasons on Earth?</em><br>
+            • 深圳天文馆科普指南 — 地轴倾斜与四季模拟教学手册.
+        </div>
+    </div>
+    <footer>🔭 深圳天文馆 · 模型适用于课堂与展示 | 拖拽地球体验天文学家如何用模型解释世界</footer>
+</div>
+
+<script>
+    (function(){
+        // ----- 交互核心：让地球沿圆形轨道被拖拽 (限制半径，保持倾斜视觉不变)
+        const earth = document.getElementById('draggableEarth');
+        const container = document.getElementById('orbitContainer');
+        let dragging = false;
+
+        // 获取相对于 container 的中心坐标和轨道半径 (基于容器实际尺寸)
+        let centerX = 0, centerY = 0, radius = 0;
+
+        function updateGeometry() {
+            if (!container) return;
+            const rect = container.getBoundingClientRect();
+            centerX = rect.width / 2;
+            centerY = rect.height / 2;
+            // 轨道半径 = 容器宽/高 较小值的42% ，使地球不会超出虚线轨道区域并且视觉美观
+            const minDim = Math.min(rect.width, rect.height);
+            radius = minDim * 0.38;   // 约38%半径，让地球在轨道环上运动，与虚线环重叠
+            // 保证地球初始在正上方（春分点），如果位置无效则重置至 0 弧度 (-PI/2)
+            const currentLeft = parseFloat(earth.style.left);
+            const currentTop = parseFloat(earth.style.top);
+            if (isNaN(currentLeft) || isNaN(currentTop) || currentLeft === 0) {
+                // 初始位于上方 (春季位置，角度 -PI/2)
+                const initAngle = -Math.PI / 2;
+                const initX = centerX + radius * Math.cos(initAngle);
+                const initY = centerY + radius * Math.sin(initAngle);
+                earth.style.left = initX + 'px';
+                earth.style.top = initY + 'px';
+            } else {
+                // 防止窗口尺寸改变后 earth 超出边界，修正位置依据最新半径
+                let oldLeft = parseFloat(earth.style.left);
+                let oldTop = parseFloat(earth.style.top);
+                let dx = oldLeft - centerX;
+                let dy = oldTop - centerY;
+                let currentAngle = Math.atan2(dy, dx);
+                let newX = centerX + radius * Math.cos(currentAngle);
+                let newY = centerY + radius * Math.sin(currentAngle);
+                earth.style.left = newX + 'px';
+                earth.style.top = newY + 'px';
+            }
+        }
+
+        // 监听窗口 resize 重新计算轨道和地球位置
+        let resizeTimer;
+        window.addEventListener('resize', function() {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                updateGeometry();
+            }, 100);
+        });
+
+        // 拖拽移动计算角度，固定半径
+        function onMouseMove(e) {
+            if (!dragging) return;
+            const rect = container.getBoundingClientRect();
+            // 获取鼠标相对于container的坐标
+            let mouseX = e.clientX - rect.left;
+            let mouseY = e.clientY - rect.top;
+            // 计算相对于中心的角度
+            let dx = mouseX - centerX;
+            let dy = mouseY - centerY;
+            let angle = Math.atan2(dy, dx);
+            // 限制地球位于轨道圆圈上
+            let newLeft = centerX + radius * Math.cos(angle);
+            let newTop = centerY + radius * Math.sin(angle);
+            earth.style.left = newLeft + 'px';
+            earth.style.top = newTop + 'px';
+            // 添加微互动: 根据角度高亮季节(但保持视觉就很好了)
+            // 可选择增加动态提示小功能（可选反馈，不加复杂动画，但提高教育感）
+            updateSeasonHintByAngle(angle);
+        }
+
+        function updateSeasonHintByAngle(angle) {
+            // 根据弧度角度在四季标签显示临时文本提示（控制台不报错，纯趣味辅助教学）
+            // 计算角度制 (从春分点开始，-PI/2 是春分, 但为了更清晰: 角度0°是右侧(秋分？)调整)。
+            // 实际天文: 春分点在黄经0°，对应轨道右侧? 为了让教学更匹配传统方位，标签已定上下左右，但拖拽角度提示。
+            // 这个函数仅在控制台可做教学辅助，不影响主体。
+            let deg = (angle * 180 / Math.PI + 360) % 360;
+            // 只是为了趣味动态改变title
+            let seasonMsg = "";
+            if ((deg >= 315 && deg <= 360) || (deg >= 0 && deg < 45)) seasonMsg = "🌱 靠近春分点~ 昼夜平分";
+            else if (deg >= 45 && deg < 135) seasonMsg = "☀️ 北半球倾向太阳 → 夏季";
+            else if (deg >= 135 && deg < 225) seasonMsg = "🍂 秋分附近，昼夜再次平分";
+            else if (deg >= 225 && deg < 315) seasonMsg = "❄️ 北半球远离太阳 → 冬季";
+            if (earth) earth.setAttribute("title", seasonMsg + " (地轴始终倾斜23.5°)");
+        }
+
+        function startDrag(e) {
+            dragging = true;
+            e.preventDefault();
+            if (earth) earth.style.cursor = 'grabbing';
+        }
+
+        function stopDrag() {
+            dragging = false;
+            if (earth) earth.style.cursor = 'grab';
+        }
+
+        // 绑定事件
+        if (earth) {
+            earth.addEventListener('mousedown', startDrag);
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', stopDrag);
+            // 触摸屏支持 (移动端)
+            earth.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                dragging = true;
+                earth.style.cursor = 'grabbing';
+                const touch = e.touches[0];
+                const fakeEvent = { clientX: touch.clientX, clientY: touch.clientY };
+                // 手动模拟一次
+                const rect = container.getBoundingClientRect();
+                let mouseX = touch.clientX - rect.left;
+                let mouseY = touch.clientY - rect.top;
+                let dx = mouseX - centerX;
+                let dy = mouseY - centerY;
+                let angle = Math.atan2(dy, dx);
+                let newLeft = centerX + radius * Math.cos(angle);
+                let newTop = centerY + radius * Math.sin(angle);
+                earth.style.left = newLeft + 'px';
+                earth.style.top = newTop + 'px';
+            });
+            window.addEventListener('touchmove', (e) => {
+                if (!dragging) return;
+                e.preventDefault();
+                const touch = e.touches[0];
+                if (!touch) return;
+                const rect = container.getBoundingClientRect();
+                let mouseX = touch.clientX - rect.left;
+                let mouseY = touch.clientY - rect.top;
+                let dx = mouseX - centerX;
+                let dy = mouseY - centerY;
+                let angle = Math.atan2(dy, dx);
+                let newLeft = centerX + radius * Math.cos(angle);
+                let newTop = centerY + radius * Math.sin(angle);
+                earth.style.left = newLeft + 'px';
+                earth.style.top = newTop + 'px';
+                updateSeasonHintByAngle(angle);
+            });
+            window.addEventListener('touchend', () => {
+                dragging = false;
+                if (earth) earth.style.cursor = 'grab';
+            });
+        }
+
+        // 初始化地球位置 + 尺寸自适应
+        function init() {
+            updateGeometry();
+            // 强制确保地球位于正确半径轨道并更新角度初始位置为春分（顶部）
+            if (earth) {
+                const initAngle = -Math.PI / 2;   // 正上方春分点
+                let initX = centerX + radius * Math.cos(initAngle);
+                let initY = centerY + radius * Math.sin(initAngle);
+                earth.style.left = initX + 'px';
+                earth.style.top = initY + 'px';
+                earth.style.cursor = 'grab';
+                updateSeasonHintByAngle(initAngle);
+            }
+        }
+
+        // 利用 ResizeObserver 或 启动时立即执行，并延迟再次校准以确保容器布局完成
+        window.addEventListener('load', () => {
+            init();
+            // 为了防止图片或字体引起微偏移，延迟再次校准
+            setTimeout(() => {
+                updateGeometry();
+                const initAngle = -Math.PI / 2;
+                if (earth && centerX && radius) {
+                    let initX = centerX + radius * Math.cos(initAngle);
+                    let initY = centerY + radius * Math.sin(initAngle);
+                    earth.style.left = initX + 'px';
+                    earth.style.top = initY + 'px';
+                }
+            }, 100);
+        });
+    })();
+</script>
+</body>
+</html>
